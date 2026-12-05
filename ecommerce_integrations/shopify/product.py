@@ -1,3 +1,4 @@
+import re
 from typing import Optional
 
 import frappe
@@ -44,6 +45,19 @@ def get_shopify_fallback_item(title):
 		return "SHOPIFY-ADJUSTMENT"
 	else:
 		return "SHOPIFY-MISC"
+
+
+def _clean_item_group_name(product_type):
+	"""Return a Shopify product_type that is safe to use as an Item Group name.
+
+	Frappe rejects document names containing "<" or ">". Shopify types are often
+	category paths such as "A > B > C", so replace those characters with " - ",
+	collapse whitespace and keep the result within the 140 character name limit.
+	"""
+	name = cstr(product_type)
+	name = re.sub(r"\s*[<>]+\s*", " - ", name)
+	name = re.sub(r"\s+", " ", name).strip(" -")
+	return name[:140].strip(" -")
 
 
 class ShopifyProduct:
@@ -226,6 +240,7 @@ class ShopifyProduct:
 	def _get_item_group(self, product_type=None):
 		parent_item_group = get_root_of("Item Group")
 
+		product_type = _clean_item_group_name(product_type)
 		if not product_type:
 			return parent_item_group
 
