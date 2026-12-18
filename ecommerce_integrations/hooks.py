@@ -126,6 +126,9 @@ doc_events = {
 	},
 	"Item Price": {"on_change": "ecommerce_integrations.utils.price_list.discard_item_prices"},
 	"Pick List": {"validate": "ecommerce_integrations.unicommerce.pick_list.validate"},
+        "Work Order": {
+                "before_print": "ecommerce_integrations.api.before_print_work_order"
+        },
 	"Sales Invoice": {
 		"on_submit": "ecommerce_integrations.unicommerce.invoice.on_submit",
 		"on_cancel": "ecommerce_integrations.unicommerce.invoice.on_cancel",
@@ -217,3 +220,4 @@ before_tests = "ecommerce_integrations.utils.before_test.before_tests"
 default_log_clearing_doctypes = {
 	"Ecommerce Integration Log": 120,
 }
+
