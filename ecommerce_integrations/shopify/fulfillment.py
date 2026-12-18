@@ -4,6 +4,7 @@ import frappe
 from erpnext.selling.doctype.sales_order.sales_order import make_delivery_note
 from frappe.utils import cint, cstr, getdate
 
+from ecommerce_integrations.shopify import store_3
 from ecommerce_integrations.shopify.constants import (
 	FULLFILLMENT_ID_FIELD,
 	ORDER_ID_FIELD,
@@ -28,6 +29,10 @@ def prepare_delivery_note(payload, request_id=None, store_name=None):
 
 	order = payload
 	
+	# Retry path runs without store_name: recover Store 3 from the order number prefix
+	if not store_name:
+		store_name = store_3.get_store_name_for_order(payload)
+
 	# Set store context for API calls in this background job
 	if store_name:
 		frappe.logger().info(f"Preparing delivery note for order from {store_name}")

@@ -16,6 +16,7 @@ from frappe import _
 from shopify.resources import Webhook
 from shopify.session import Session
 
+from ecommerce_integrations.shopify import store_3
 from ecommerce_integrations.shopify.constants import (
     API_VERSION,
     EVENT_MAPPER,
@@ -44,8 +45,37 @@ def log_store2(step, message, store_name=None):
         return
 
     if store_name and store_name != "Store 1":
+        # Store 2 debug messages can include secrets and signatures; Store 3
+        # uses _log_store3 instead.
+        if _is_store_3_name(store_name):
+            return
+
         frappe.log_error(
             title=f"[STORE2 DEBUG] Step {step}",
+            message=f"Store: {store_name}\n\n{message}"
+        )
+
+
+def _is_store_3_name(store_name) -> bool:
+    """True when store_name is the enabled Store 3. Fails closed (True) if the
+    setting cannot be read, so Store 2 debug output never runs for Store 3."""
+    try:
+        return store_3.is_store_3(frappe.get_cached_doc(SETTING_DOCTYPE), store_name)
+    except Exception:
+        return True
+
+
+def _log_store3(step, message, store_name=None):
+    """Debug log for Store 3, only when debug logging is enabled.
+
+    Never pass a secret, token or signature value in message.
+    """
+    if not _is_debug_logging_enabled():
+        return
+
+    if store_name and _is_store_3_name(store_name):
+        frappe.log_error(
+            title=f"[STORE3 DEBUG] Step {step}",
             message=f"Store: {store_name}\n\n{message}"
         )
 
@@ -77,8 +107,16 @@ Final store_name: {store_name}
 enable_store_2: {setting.enable_store_2}
 """, store_name)
             
+            # Use Store 3 credentials (Dev Dashboard app, token refreshed automatically)
+            if store_3.is_store_3(setting, store_name):
+                _log_store3("DECORATOR", f"""
+Using Store 3 credentials for function: {func.__name__}
+shopify_url_3: {setting.get("shopify_url_3")}
+""", store_name)
+                auth_details = (setting.shopify_url_3, API_VERSION, store_3.get_store_3_access_token(setting))
+
             # Use Store 2 credentials if specified and enabled
-            if store_name and store_name != "Store 1" and setting.enable_store_2:
+            elif store_name and store_name != "Store 1" and setting.enable_store_2:
                 password_2 = setting.get_password("password_2")
                 
                 log_store2("DECORATOR-2", f"""
@@ -238,6 +276,7 @@ request.data (first 200): {frappe.request.data[:200] if frappe.request.data else
     # =========================================================================
     store_name = None
     shared_secret = None
+    is_store3_request = False
     
     # Check Store 1
     if setting.shopify_url and shop_domain in setting.shopify_url:
@@ -262,6 +301,24 @@ shared_secret_2 (first 10): {shared_secret[:10] if shared_secret else 'NONE'}...
 """
         )
     
+    # Check Store 3 (Dev Dashboard app: Shopify signs its webhooks with the app's Client secret)
+    elif (
+        setting.get("enable_store_3")
+        and setting.get("shopify_url_3")
+        and shop_domain.strip().lower() == setting.shopify_url_3.strip().lower()
+    ):
+        store_name = setting.store_3_name or "Store 3"
+        shared_secret = setting.get_password("client_secret_3", raise_exception=False)
+        is_store3_request = True
+
+        _log_store3("3", f"""
+Store identified as: {store_name}
+shop_domain: {shop_domain}
+event: {event}
+client_secret_3 exists: {bool(shared_secret)}
+hmac_header exists: {bool(hmac_header)}
+""", store_name)
+
     # Unknown store
     else:
         frappe.log_error(
@@ -271,6 +328,8 @@ shop_domain: {shop_domain}
 Store 1 URL: {setting.shopify_url}
 Store 2 URL: {setting.shopify_url_2}
 Store 2 Enabled: {setting.enable_store_2}
+Store 3 URL: {setting.get("shopify_url_3")}
+Store 3 Enabled: {setting.get("enable_store_3")}
 """
         )
         frappe.throw(_(f"Unknown Shopify store: {shop_domain}"))
@@ -279,7 +338,7 @@ Store 2 Enabled: {setting.enable_store_2}
     # =========================================================================
     # STEP 4: Validate shared_secret exists
     # =========================================================================
-    if store_name != "Store 1":
+    if store_name != "Store 1" and not is_store3_request:
         frappe.log_error(
             title="[STORE2 DEBUG] Step 4 - Validating shared_secret",
             message=f"""
@@ -293,6 +352,7 @@ repr(shared_secret): {repr(shared_secret)[:50] if shared_secret else 'None'}
     
     if not shared_secret:
         log_store2("4-FAILED", "shared_secret is None or empty!", store_name)
+        _log_store3("4-FAILED", "client_secret_3 is not set", store_name)
         frappe.throw(_(f"Shared secret not configured for {store_name}"))
         return
     
@@ -363,11 +423,13 @@ Expected: {expected_sig}
 This means the shared_secret in ERPNext doesn't match Shopify's signing key.
 Check: Shopify Admin → Settings → Notifications → Webhooks → "Your webhooks will be signed with: XXX"
 """, store_name)
+            _log_store3("6-FAILED", "HMAC mismatch. Check that Client Secret (Store 3) is the app's current Client secret.", store_name)
             create_shopify_log(status="Error", request_data=frappe.request.data)
             frappe.throw(_("Unverified Webhook Data"))
             return
         
         log_store2("6-OK", "HMAC validation PASSED!", store_name)
+        _log_store3("6-OK", "HMAC validation passed", store_name)
         
     except AttributeError as e:
         log_store2("6-EXCEPTION", f"""
@@ -460,6 +522,7 @@ Order ID: {data.get('id')}
     try:
         process_request(data, event, store_name)
         log_store2("10-OK", "process_request() completed without exception", store_name)
+        _log_store3("10-OK", f"Enqueued {EVENT_MAPPER[event]} for order id {data.get('id')}", store_name)
     except Exception as e:
         log_store2("10-EXCEPTION", f"""
 Exception in process_request!

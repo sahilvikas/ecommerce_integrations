@@ -2,6 +2,7 @@ import frappe
 from erpnext.selling.doctype.sales_order.sales_order import make_sales_invoice
 from frappe.utils import cint, cstr, getdate, nowdate
 
+from ecommerce_integrations.shopify import store_3
 from ecommerce_integrations.shopify.constants import (
 	ORDER_ID_FIELD,
 	ORDER_NUMBER_FIELD,
@@ -26,6 +27,10 @@ def prepare_sales_invoice(payload, request_id=None, store_name=None):
 	setting = frappe.get_doc(SETTING_DOCTYPE)
 	frappe.flags.request_id = request_id
 	
+	# Retry path runs without store_name: recover Store 3 from the order number prefix
+	if not store_name:
+		store_name = store_3.get_store_name_for_order(payload)
+
 	# Set store context for API calls in this background job
 	if store_name:
 		frappe.logger().info(f"Preparing sales invoice for order from {store_name}")

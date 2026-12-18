@@ -13,6 +13,7 @@ from frappe.utils import cint, cstr, flt, get_datetime, getdate, nowdate
 from shopify.collection import PaginatedIterator
 from shopify.resources import Order
 
+from ecommerce_integrations.shopify import store_3
 from ecommerce_integrations.shopify.connection import temp_shopify_session
 from ecommerce_integrations.shopify.constants import (
     CUSTOMER_ID_FIELD,
@@ -91,6 +92,10 @@ frappe.local exists: {hasattr(frappe, 'local')}
 Setting store context in background worker...
 Before: frappe.local.shopify_store_name = {getattr(frappe.local, 'shopify_store_name', 'NOT SET')}
 """, store_name)
+    
+    # Retry path runs without store_name: recover Store 3 from the order number prefix
+    if not store_name:
+        store_name = store_3.get_store_name_for_order(payload)
     
     if store_name:
         frappe.local.shopify_store_name = store_name
@@ -910,6 +915,10 @@ def order_updated(payload, request_id=None, store_name=None):
 
     order = payload
 
+    # Retry path runs without store_name: recover Store 3 from the order number prefix
+    if not store_name:
+        store_name = store_3.get_store_name_for_order(payload)
+
     if store_name:
         frappe.local.shopify_store_name = store_name
         log_store2(
@@ -1004,6 +1013,10 @@ def cancel_order(payload, request_id=None, store_name=None):
     """Called by order/cancelled event."""
     frappe.set_user("Administrator")
     frappe.flags.request_id = request_id
+    
+    # Retry path runs without store_name: recover Store 3 from the order number prefix
+    if not store_name:
+        store_name = store_3.get_store_name_for_order(payload)
     
     if store_name:
         frappe.local.shopify_store_name = store_name

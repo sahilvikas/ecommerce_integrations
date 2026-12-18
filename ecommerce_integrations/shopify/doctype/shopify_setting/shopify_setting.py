@@ -1,10 +1,12 @@
 # Copyright (c) 2021, Frappe and contributors
 # For license information, please see LICENSE
 
+from datetime import timedelta
+
 import frappe
 from frappe import _
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
-from frappe.utils import get_datetime
+from frappe.utils import get_datetime, now_datetime
 from shopify.collection import PaginatedIterator
 from shopify.resources import Location
 
@@ -13,7 +15,7 @@ from ecommerce_integrations.controllers.setting import (
 	IntegrationWarehouse,
 	SettingController,
 )
-from ecommerce_integrations.shopify import connection
+from ecommerce_integrations.shopify import connection, store_3
 from ecommerce_integrations.shopify.constants import (
 	ADDRESS_ID_FIELD,
 	CUSTOMER_ID_FIELD,
@@ -45,6 +47,12 @@ class ShopifySetting(SettingController):
 		if self.shopify_url_2:
 			self.shopify_url_2 = self.shopify_url_2.replace("https://", "")
 		
+		# Clean Store 3 URL if provided
+		if self.get("shopify_url_3"):
+			self.shopify_url_3 = self.shopify_url_3.replace("https://", "").strip().rstrip("/")
+
+		self._validate_store_3_name()
+
 		self._handle_webhooks()
 		self._validate_warehouse_links()
 		self._initalize_default_values()
@@ -119,6 +127,81 @@ class ShopifySetting(SettingController):
 					title="Store 2 Webhook Unregistration Failed",
 					message=f"Error unregistering webhooks for Store 2: {str(e)}"
 				)
+
+		# Handle Store 3 webhooks (Dev Dashboard app: token from the client credentials grant)
+		if self.get("enable_store_3") and self.get("shopify_url_3") and not self.get("webhooks_3"):
+			try:
+				# get_password returns the typed value while it is still plain on
+				# self (first save) and the stored value once it is masked.
+				token, expires_in = store_3.request_store_3_token(
+					self.shopify_url_3,
+					self.client_id_3,
+					self.get_password("client_secret_3", raise_exception=False),
+				)
+				# Set on the document being saved: DB helpers would be overwritten
+				# by this save. Frappe encrypts password_3 when the document is saved.
+				self.password_3 = token
+				self.token_expiry_3 = now_datetime() + timedelta(seconds=expires_in)
+
+				new_webhooks_3 = connection.register_webhooks(self.shopify_url_3, token)
+				token = None
+
+				if not new_webhooks_3:
+					msg = _("Failed to register webhooks with Shopify Store 3.") + "<br>"
+					msg += _("Please check Store 3 credentials and retry.")
+					frappe.throw(msg)
+
+				for webhook in new_webhooks_3:
+					self.append("webhooks_3", {"webhook_id": webhook.id, "method": webhook.topic})
+
+				frappe.logger().info(f"Registered {len(new_webhooks_3)} webhooks for Store 3 ({self.store_3_name})")
+
+			except Exception as e:
+				token = None
+				frappe.log_error(
+					title="Store 3 Webhook Registration Failed",
+					message=f"Error registering webhooks for Store 3: {str(e)}"
+				)
+				# Don't throw - allow Store 1 and Store 2 to continue working
+				frappe.msgprint(
+					_("Warning: Failed to register Store 3 webhooks. Store 1 and Store 2 will continue working. Error: {0}").format(str(e)),
+					alert=True
+				)
+
+		elif not self.get("enable_store_3") and self.get("shopify_url_3") and self.get("webhooks_3"):
+			# Store 3 disabled but webhooks exist - unregister them
+			try:
+				token = store_3.get_store_3_access_token(self)
+				connection.unregister_webhooks(self.shopify_url_3, token)
+				token = None
+				# Keep the stored token and its expiry: this save writes these fields back.
+				self.password_3 = self.password_3 or store_3.PASSWORD_MASK
+				self.token_expiry_3 = frappe.db.get_single_value("Shopify Setting", "token_expiry_3")
+				self.webhooks_3 = list()  # remove all Store 3 webhooks
+				frappe.logger().info("Unregistered Store 3 webhooks")
+			except Exception as e:
+				token = None
+				frappe.log_error(
+					title="Store 3 Webhook Unregistration Failed",
+					message=f"Error unregistering webhooks for Store 3: {str(e)}"
+				)
+				frappe.msgprint(
+					_("Warning: Failed to unregister Store 3 webhooks. Error: {0}").format(str(e)),
+					alert=True
+				)
+
+	def _validate_store_3_name(self):
+		"""Stores are told apart by name, so Store 3's name must be unique."""
+		if not self.get("enable_store_3"):
+			return
+
+		self.store_3_name = (self.store_3_name or "").strip()
+		if not self.store_3_name:
+			frappe.throw(_("Store 3 Name is required when Store 3 is enabled."))
+		if self.store_3_name == "Store 1":
+			frappe.throw(_("Store 3 Name cannot be 'Store 1'."))
+		if self.store_3_name == (self.store_2_name or "Store 2"):
+			frappe.throw(_("Store 3 Name must be different from Store 2 Name."))
 
 	def _validate_warehouse_links(self):
 		for wh_map in self.shopify_warehouse_mapping:

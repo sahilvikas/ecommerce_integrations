@@ -24,6 +24,18 @@
   "shared_secret_2",
   "webhooks_section_2",
   "webhooks_2",
+  "store_3_section",
+  "enable_store_3",
+  "store_3_name",
+  "order_prefix_3",
+  "column_break_store_3",
+  "shopify_url_3",
+  "client_id_3",
+  "client_secret_3",
+  "password_3",
+  "token_expiry_3",
+  "webhooks_section_3",
+  "webhooks_3",
   "customer_settings_section",
   "default_customer",
   "column_break_14",
@@ -189,6 +201,88 @@
    "fieldtype": "Table",
    "label": "Webhooks",
    "options": "Shopify Webhook Store 2",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "store_3_section",
+   "fieldtype": "Section Break",
+   "label": "Store 3 - Additional Shopify Store (Dev Dashboard app)"
+  },
+  {
+   "default": "0",
+   "fieldname": "enable_store_3",
+   "fieldtype": "Check",
+   "label": "Enable Store 3"
+  },
+  {
+   "default": "Store 3",
+   "depends_on": "enable_store_3",
+   "fieldname": "store_3_name",
+   "fieldtype": "Data",
+   "label": "Store 3 Name"
+  },
+  {
+   "depends_on": "enable_store_3",
+   "description": "Without the #, e.g. 63",
+   "fieldname": "order_prefix_3",
+   "fieldtype": "Data",
+   "label": "Order Number Prefix (Store 3)"
+  },
+  {
+   "fieldname": "column_break_store_3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "enable_store_3",
+   "description": "e.g. example.myshopify.com",
+   "fieldname": "shopify_url_3",
+   "fieldtype": "Data",
+   "label": "Shop URL (Store 3)",
+   "mandatory_depends_on": "eval:doc.enable_store_3"
+  },
+  {
+   "depends_on": "enable_store_3",
+   "fieldname": "client_id_3",
+   "fieldtype": "Data",
+   "label": "Client ID (Store 3)",
+   "mandatory_depends_on": "eval:doc.enable_store_3"
+  },
+  {
+   "depends_on": "enable_store_3",
+   "fieldname": "client_secret_3",
+   "fieldtype": "Password",
+   "label": "Client Secret (Store 3)",
+   "mandatory_depends_on": "eval:doc.enable_store_3"
+  },
+  {
+   "depends_on": "enable_store_3",
+   "description": "Filled and refreshed automatically. Expires every 24 hours.",
+   "fieldname": "password_3",
+   "fieldtype": "Password",
+   "label": "Access Token (Store 3)",
+   "read_only": 1
+  },
+  {
+   "depends_on": "enable_store_3",
+   "fieldname": "token_expiry_3",
+   "fieldtype": "Datetime",
+   "label": "Access Token Expires At (Store 3)",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "depends_on": "enable_store_3",
+   "fieldname": "webhooks_section_3",
+   "fieldtype": "Section Break",
+   "label": "Webhooks (Store 3)"
+  },
+  {
+   "depends_on": "enable_store_3",
+   "fieldname": "webhooks_3",
+   "fieldtype": "Table",
+   "label": "Webhooks",
+   "options": "Shopify Webhook Store 3",
    "read_only": 1
   },
   {
@@ -470,7 +564,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2023-10-24 10:38:49.247431",
+ "modified": "2026-12-18 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "shopify",
  "name": "Shopify Setting",
