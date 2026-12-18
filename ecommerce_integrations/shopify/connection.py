@@ -235,7 +235,7 @@ def store_request_data() -> None:
         shop_domain in setting.shopify_url_2
     )
     
-    if is_likely_store2:
+    if is_likely_store2 and _is_debug_logging_enabled():
         frappe.log_error(
             title="[STORE2 DEBUG] Step 1 - Request Received",
             message=f"""
@@ -257,7 +257,7 @@ request.data (first 200): {frappe.request.data[:200] if frappe.request.data else
     # STEP 2: Validate shop_domain header
     # =========================================================================
     if not shop_domain:
-        if is_likely_store2:
+        if is_likely_store2 and _is_debug_logging_enabled():
             frappe.log_error(
                 title="[STORE2 DEBUG] Step 2 - FAILED",
                 message="shop_domain header is missing!"
@@ -265,7 +265,7 @@ request.data (first 200): {frappe.request.data[:200] if frappe.request.data else
         frappe.throw(_("Missing shop domain header"))
         return
     
-    if is_likely_store2:
+    if is_likely_store2 and _is_debug_logging_enabled():
         frappe.log_error(
             title="[STORE2 DEBUG] Step 2 - shop_domain OK",
             message=f"shop_domain: {shop_domain}"
@@ -288,18 +288,18 @@ request.data (first 200): {frappe.request.data[:200] if frappe.request.data else
         store_name = setting.store_2_name or "Store 2"
         shared_secret = setting.shared_secret_2
         
-        frappe.log_error(
-            title="[STORE2 DEBUG] Step 3 - Store Matched",
-            message=f"""
+        if _is_debug_logging_enabled():
+            frappe.log_error(
+                title="[STORE2 DEBUG] Step 3 - Store Matched",
+                message=f"""
 Store identified as: {store_name}
 shop_domain: {shop_domain}
 shopify_url_2: {setting.shopify_url_2}
 shared_secret_2 exists: {bool(shared_secret)}
 shared_secret_2 type: {type(shared_secret)}
 shared_secret_2 length: {len(shared_secret) if shared_secret else 0}
-shared_secret_2 (first 10): {shared_secret[:10] if shared_secret else 'NONE'}...
 """
-        )
+            )
     
     # Check Store 3 (Dev Dashboard app: Shopify signs its webhooks with the app's Client secret)
     elif (
@@ -338,7 +338,7 @@ Store 3 Enabled: {setting.get("enable_store_3")}
     # =========================================================================
     # STEP 4: Validate shared_secret exists
     # =========================================================================
-    if store_name != "Store 1" and not is_store3_request:
+    if store_name != "Store 1" and not is_store3_request and _is_debug_logging_enabled():
         frappe.log_error(
             title="[STORE2 DEBUG] Step 4 - Validating shared_secret",
             message=f"""
@@ -346,7 +346,6 @@ shared_secret is None: {shared_secret is None}
 shared_secret is empty string: {shared_secret == ''}
 shared_secret is falsy: {not shared_secret}
 bool(shared_secret): {bool(shared_secret)}
-repr(shared_secret): {repr(shared_secret)[:50] if shared_secret else 'None'}
 """
         )
     
