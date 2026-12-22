@@ -120,9 +120,13 @@ def _detect_store(so):
     if so.custom_is_market_placed:
         return "Etsy", "zipcushions"
     order_name = so.custom_sales_order_name or ""
-    if "43-" in order_name:
+    # the store is the prefix right after C-/F- (C-43-..., F-53-..., F-63-...), not "43-" anywhere in the number
+    code = order_name[2:] if order_name.startswith(("C-", "F-")) else order_name
+    if so.get("custom_is_zipdrapes_order") or code.startswith("63-"):
+        return "ZIPDrapes", "zipdrapes"
+    if code.startswith("43-"):
         return "ZIPCushions", "zipcushions"
-    elif "53-" in order_name:
+    elif code.startswith("53-"):
         return "ZIPCovers", "zipcovers"
     return "ZIPCushions", "zipcushions"
 
