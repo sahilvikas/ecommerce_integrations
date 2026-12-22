@@ -179,6 +179,20 @@ before_tests = "ecommerce_integrations.utils.before_test.before_tests"
 # override_whitelisted_methods = {
 # 	"frappe.desk.doctype.event.event.get_events": "ecommerce_integrations.event.get_events"
 # }
+
+override_whitelisted_methods = {
+	"customizations.api.close_pending_ticket_on_ship": "ecommerce_integrations.zendesk.api.close_pending_ticket_on_ship",
+	"customizations.api.create_zendesk_ticket": "ecommerce_integrations.zendesk.api.create_zendesk_ticket",
+	"customizations.api.auto_create_sales_assisted_ticket": "ecommerce_integrations.zendesk.api.auto_create_sales_assisted_ticket",
+	"customizations.api.auto_create_etsy_ticket": "ecommerce_integrations.zendesk.api.auto_create_etsy_ticket",
+	"customizations.api.auto_create_delivery_ticket": "ecommerce_integrations.zendesk.api.auto_create_delivery_ticket",
+	"customizations.api.auto_create_mixed_order_ticket": "ecommerce_integrations.zendesk.api.auto_create_mixed_order_ticket",
+	"customizations.api.setup_zendesk_status_field_options": "ecommerce_integrations.zendesk.api.setup_zendesk_status_field_options",
+	"customizations.api.sync_sales_order_status_to_zendesk": "ecommerce_integrations.zendesk.api.sync_sales_order_status_to_zendesk",
+	"customizations.api.sync_work_order_status_to_zendesk": "ecommerce_integrations.zendesk.api.sync_work_order_status_to_zendesk",
+	"customizations.api.merge_zendesk_ticket": "ecommerce_integrations.zendesk.api.merge_zendesk_ticket",
+}
+
 #
 # each overriding function accepts a `data` argument;
 # generated from the base implementation of the doctype dashboard,
